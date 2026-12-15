@@ -1,4 +1,4 @@
-# bank-app
+# accounts-app
 
 Core account ledger for the retail banking backend.
 
