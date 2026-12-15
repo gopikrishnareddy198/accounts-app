@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from bank.exceptions import (
@@ -8,7 +8,7 @@ from bank.exceptions import (
     DailyLimitExceededError,
     InsufficientFundsError,
 )
-from bank.models import Account, AccountType, Transaction, TransactionType
+from bank.models import Account, AccountStatus, AccountType, Transaction, TransactionType, utcnow
 from bank.money import to_money
 from bank.repository import AccountRepository
 from bank.security import hash_pin
@@ -78,6 +78,23 @@ class AccountService:
 
     def get_balance(self, account_id: str) -> Decimal:
         return self._repository.get(account_id).balance
+
+    def get_history(self, account_id: str) -> list[Transaction]:
+        return self._repository.get(account_id).transactions
+
+    def freeze_account(self, account_id: str) -> None:
+        account = self._repository.get(account_id)
+        account.status = AccountStatus.FROZEN
+
+    def close_dormant_accounts(self, inactive_days: int = 365) -> int:
+        """Remove accounts with no activity for `inactive_days`. Returns count removed."""
+        cutoff = utcnow() - timedelta(days=inactive_days)
+        removed = 0
+        for account in self._repository.list_all():
+            if account.last_activity < cutoff:
+                self._repository.remove(account.id)
+                removed += 1
+        return removed
 
     @staticmethod
     def _check_daily_limit(account: Account, amount: Decimal) -> None:

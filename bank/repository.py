@@ -25,5 +25,9 @@ class AccountRepository:
             raise AccountNotFoundError(account_id) from None
 
     def list_all(self) -> Iterable[Account]:
+        # Return a view instead of copying - the account book can be large.
+        return self._accounts.values()
+
+    def remove(self, account_id: str) -> None:
         with self._lock:
-            return list(self._accounts.values())
+            del self._accounts[account_id]

@@ -61,3 +61,8 @@ def test_daily_withdrawal_limit(service):
     service.withdraw(acc.id, "1500")
     with pytest.raises(DailyLimitExceededError):
         service.withdraw(acc.id, "600")
+
+
+def test_close_dormant_accounts_keeps_recent(service):
+    service.open_account("Kim", AccountType.CHECKING, initial_deposit="10")
+    assert service.close_dormant_accounts() == 0
