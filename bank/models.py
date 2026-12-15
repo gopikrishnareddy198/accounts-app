@@ -23,12 +23,16 @@ class AccountType(str, Enum):
 
 class AccountStatus(str, Enum):
     ACTIVE = "ACTIVE"
+    FROZEN = "FROZEN"
     CLOSED = "CLOSED"
 
 
 class TransactionType(str, Enum):
     DEPOSIT = "DEPOSIT"
     WITHDRAWAL = "WITHDRAWAL"
+    TRANSFER_IN = "TRANSFER_IN"
+    TRANSFER_OUT = "TRANSFER_OUT"
+    INTEREST = "INTEREST"
 
 
 @dataclass(frozen=True)
@@ -48,6 +52,8 @@ class Account:
     account_type: AccountType
     balance: Decimal = Decimal("0.00")
     overdraft_limit: Decimal = Decimal("0.00")
+    daily_withdrawal_limit: Decimal = Decimal("2000.00")
+    pin_hash: str | None = field(default=None, repr=False)
     status: AccountStatus = AccountStatus.ACTIVE
     id: str = field(default_factory=_new_id)
     created_at: datetime = field(default_factory=utcnow)
@@ -57,3 +63,9 @@ class Account:
     @property
     def is_active(self) -> bool:
         return self.status is AccountStatus.ACTIVE
+
+    @property
+    def last_activity(self) -> datetime:
+        if self.transactions:
+            return self.transactions[-1].timestamp
+        return self.created_at

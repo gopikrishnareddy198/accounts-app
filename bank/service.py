@@ -1,11 +1,17 @@
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 
-from bank.exceptions import AccountInactiveError, InsufficientFundsError
+from bank.exceptions import (
+    AccountInactiveError,
+    DailyLimitExceededError,
+    InsufficientFundsError,
+)
 from bank.models import Account, AccountType, Transaction, TransactionType
 from bank.money import to_money
 from bank.repository import AccountRepository
+from bank.security import hash_pin
 
 
 class AccountService:
@@ -18,6 +24,7 @@ class AccountService:
         account_type: AccountType,
         initial_deposit: str | Decimal | None = None,
         overdraft_limit: str | Decimal = "0.00",
+        pin: str | None = None,
     ) -> Account:
         if not owner or not owner.strip():
             raise ValueError("owner is required")
@@ -25,6 +32,7 @@ class AccountService:
             owner=owner.strip(),
             account_type=account_type,
             overdraft_limit=Decimal(overdraft_limit),
+            pin_hash=hash_pin(pin) if pin else None,
         )
         self._repository.add(account)
         if initial_deposit is not None:
@@ -52,6 +60,7 @@ class AccountService:
         account = self._repository.get(account_id)
         with account.lock:
             self._ensure_active(account)
+            self._check_daily_limit(account, amount)
             if account.balance - amount < -account.overdraft_limit:
                 raise InsufficientFundsError(
                     f"account {account.id} cannot cover {amount}"
@@ -69,6 +78,19 @@ class AccountService:
 
     def get_balance(self, account_id: str) -> Decimal:
         return self._repository.get(account_id).balance
+
+    @staticmethod
+    def _check_daily_limit(account: Account, amount: Decimal) -> None:
+        today = date.today()
+        withdrawn_today = sum(
+            t.amount
+            for t in account.transactions
+            if t.type == TransactionType.WITHDRAWAL and t.timestamp.date() == today
+        )
+        if withdrawn_today + amount > account.daily_withdrawal_limit:
+            raise DailyLimitExceededError(
+                f"daily withdrawal limit of {account.daily_withdrawal_limit} exceeded"
+            )
 
     @staticmethod
     def _ensure_active(account: Account) -> None:

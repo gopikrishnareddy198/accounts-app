@@ -52,3 +52,12 @@ def test_withdraw_within_overdraft(service):
 def test_unknown_account(service):
     with pytest.raises(AccountNotFoundError):
         service.get_balance("nope")
+
+
+def test_daily_withdrawal_limit(service):
+    from bank.exceptions import DailyLimitExceededError
+
+    acc = service.open_account("Frank", AccountType.CHECKING, initial_deposit="5000")
+    service.withdraw(acc.id, "1500")
+    with pytest.raises(DailyLimitExceededError):
+        service.withdraw(acc.id, "600")
