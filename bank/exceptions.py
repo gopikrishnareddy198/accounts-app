@@ -16,3 +16,11 @@ class InsufficientFundsError(BankError):
 
 class AccountInactiveError(BankError):
     pass
+
+
+class AuthorizationError(BankError):
+    pass
+
+
+class DailyLimitExceededError(BankError):
+    pass
